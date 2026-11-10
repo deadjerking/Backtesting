@@ -1,0 +1,8 @@
+{
+  "name": "RSI 14",
+  "indicators": {
+    "momentum": {"type": "rsi", "source": "close", "period": 14}
+  },
+  "entry": {"crosses_below": ["momentum", 30]},
+  "exit": {"gte": ["momentum", 50]}
+}

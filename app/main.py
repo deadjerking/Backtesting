@@ -6,9 +6,12 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 import httpx
+from anyio import to_thread
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
+from app.backtest_api import BacktestRuns
+from app.backtest_api import router as backtest_router
 from app.binance import BinanceClient, BinanceError, ImportTooLarge
 from app.config import Settings
 from app.database import Database
@@ -36,14 +39,19 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         database.initialize()
-        with httpx.Client(
-            base_url=config.binance_base_url,
-            timeout=config.request_timeout,
-            transport=transport,
-            headers={"User-Agent": "backtesting-data/0.1"},
-        ) as client:
-            application.state.service = DataService(BinanceClient(client, config), database)
-            yield
+        backtests = BacktestRuns(config)
+        application.state.backtests = backtests
+        try:
+            with httpx.Client(
+                base_url=config.binance_base_url,
+                timeout=config.request_timeout,
+                transport=transport,
+                headers={"User-Agent": "backtesting-data/0.1"},
+            ) as client:
+                application.state.service = DataService(BinanceClient(client, config), database)
+                yield
+        finally:
+            await to_thread.run_sync(backtests.close)
 
     application = FastAPI(
         title="Backtesting Market Data API",
@@ -51,6 +59,7 @@ def create_app(
         description="Исторические закрытые Spot-свечи: Binance → Pandas → SQLite3.",
         lifespan=lifespan,
     )
+    application.include_router(backtest_router)
 
     @application.exception_handler(BinanceError)
     async def binance_error(_request: Request, exc: BinanceError):

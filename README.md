@@ -2,19 +2,36 @@
 
 Первый этап проекта: **Binance Spot API → Pandas DataFrame → SQLite3**.
 FastAPI принимает параметры исторической загрузки и возвращает статистику.
-Движок, стратегии, индикаторы и C++ пока не реализованы.
+Для прогона JSON-стратегий по сохранённым свечам используется C++-движок.
+[Мануал по бэктестам](BACKTESTING_MANUAL.md) описывает сборку, запуск через FastAPI и Bash и формат стратегий.
 
 ## Быстрый запуск
 
-Нужен Python 3.12 или новее. Команды из каталога `backtesting`, PowerShell:
+Нужен Python 3.12 или новее. Все команды ниже выполняются в Bash внутри Ubuntu
+(в том числе Ubuntu в WSL), из корня проекта — каталога с `requirements.txt`.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+Установите Python, поддержку виртуальных окружений и curl:
+
+```bash
+sudo apt update
+sudo apt install python3 python3-venv python3-pip curl
+python3 --version
 ```
 
-Если `python` отсутствует в PATH, используйте `py -3` в первой команде.
+Убедитесь, что версия Python не ниже 3.12. Создайте окружение и запустите сервер:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+
+При повторном запуске достаточно активировать окружение командой
+`source .venv/bin/activate` и запустить Uvicorn. Сервер останавливается через
+`Ctrl+C`, выход из окружения — командой `deactivate`.
+Если `.venv` ранее создавалось в Windows, создайте отдельное окружение для Ubuntu:
+окружения разных ОС несовместимы.
 SQLite3 включён в Python: отдельный сервер или установка SQLite не нужны.
 База `data/market_data.sqlite3` создаётся при старте приложения.
 
@@ -26,17 +43,15 @@ SQLite3 включён в Python: отдельный сервер или уст�
 
 При запущенном сервере выполните в другом терминале:
 
-```powershell
-$body = @{
-    symbol = 'BTCUSDT'
-    interval = '1h'
-    start = '2024-01-01T00:00:00Z'
-    end = '2024-01-02T00:00:00Z'
-} | ConvertTo-Json
-
-Invoke-RestMethod -Method Post `
-    -Uri 'http://127.0.0.1:8000/candles/import' `
-    -ContentType 'application/json' -Body $body
+```bash
+curl --fail-with-body -sS -X POST 'http://127.0.0.1:8000/candles/import' \
+    -H 'Content-Type: application/json' \
+    -d '{
+        "symbol": "BTCUSDT",
+        "interval": "1h",
+        "start": "2024-01-01T00:00:00Z",
+        "end": "2024-01-02T00:00:00Z"
+    }'
 ```
 
 При наличии истории ожидаются 24 свечи: `fetched=24`, `prepared=24`,
@@ -44,10 +59,42 @@ Invoke-RestMethod -Method Post `
 Повторный запрос даст `inserted=0`, `duplicates=24`.
 Существующие свечи при совпадении ключа не перезаписываются.
 
-```powershell
-Invoke-RestMethod 'http://127.0.0.1:8000/candles?symbol=BTCUSDT&interval=1h&limit=10'
-Invoke-RestMethod 'http://127.0.0.1:8000/datasets'
+```bash
+curl --fail-with-body -sS 'http://127.0.0.1:8000/candles?symbol=BTCUSDT&interval=1h&limit=10'
+curl --fail-with-body -sS 'http://127.0.0.1:8000/datasets'
 ```
+
+Для удобного форматирования JSON добавьте к команде `| python3 -m json.tool`.
+
+### Выбрать свечи и объём загрузки
+
+Откройте [форму API](http://127.0.0.1:8000/docs), разверните `POST /candles/import`
+и нажмите **Try it out**. Введите пару в `symbol` (например, `ETHUSDT`),
+таймфрейм в `interval` (например, `5m`) и даты в `start` и `end`.
+После **Execute** поле `fetched` покажет, сколько свечей вернул Binance,
+а `inserted` — сколько новых свечей записано в SQLite.
+
+Для таймфрейма фиксированной длины возьмите `end = start + N × interval`,
+где `start` совпадает с открытием свечи. Например, для 100 закрытых свечей `5m`
+возьмите `start = 2024-01-01T00:00:00Z` и `end = 2024-01-01T08:20:00Z`.
+Если в истории есть пропуски, свечей будет меньше. За импорт можно получить до
+100 000 сырых свечей. Для большей истории разбейте диапазон на части, используя
+`end` предыдущего запроса как `start` следующего. Параметр `limit` в `GET /candles`
+задаёт размер страницы при чтении из SQLite.
+
+### Время загрузки в логах
+
+Смотрите терминал, в котором запущен Uvicorn. Пример для первого импорта
+24 часовых свечей (время приведено для иллюстрации):
+
+```text
+INFO: Candle download finished symbol=BTCUSDT interval=1h fetched=24 download_s=0.418
+INFO: Candle import finished symbol=BTCUSDT interval=1h inserted=24 duplicates=0 excluded=0 total_s=0.427
+```
+
+`download_s` включает получение времени Binance, загрузку всех страниц, паузы
+и повторные попытки. `total_s` включает также обработку Pandas и запись в SQLite.
+При ошибке строка `Candle import failed` показывает прошедшее время и причину.
 
 ## API
 
@@ -56,6 +103,8 @@ Invoke-RestMethod 'http://127.0.0.1:8000/datasets'
 | `POST` | `/candles/import` | Скачать, обработать и сохранить свечи |
 | `GET` | `/candles` | Прочитать сохранённые свечи в порядке времени |
 | `GET` | `/datasets` | Пары/интервалы, количество свечей и крайние даты |
+| `POST` | `/backtests` | Запустить JSON-стратегию в фоне |
+| `GET` | `/backtests/{run_id}` | Получить статус и результат прогона |
 | `GET` | `/health` | Проверить БД |
 
 Параметры импорта:
@@ -122,7 +171,7 @@ Pandas сам не определяет, какие поля нужны: выб�
 но десятичные цены представляются приближённо. Для точного денежного учёта
 понадобятся целочисленные масштабы или десятичные значения.
 
-## База и будущее чтение из C++
+## База и чтение из C++
 
 База — обычный файл SQLite3 со схемой `app/schema.sql`, версия `PRAGMA user_version=1`.
 Таблица `candles` дополнительно содержит `symbol` и `interval`.
@@ -132,8 +181,8 @@ WAL позволяет читателям работать во время за�
 Каждый импорт записывается одной транзакцией. При ошибке второй страницы Binance
 или проверок первая страница тоже не попадает в БД.
 
-Для будущего движка достаточно открыть файл библиотекой SQLite в режиме чтения
-и выполнить параметризованный запрос:
+Движок открывает файл библиотекой SQLite в режиме чтения. Параметризованный запрос
+выбирает одну серию свечей и сортирует её по времени открытия.
 
 ```sql
 SELECT open_time, close_time, open, high, low, close, volume
@@ -143,13 +192,13 @@ ORDER BY open_time ASC;
 ```
 
 В C++ время читается как `int64_t`, цены и объём — как `double`.
-Реализации движка здесь пока нет. При копировании активной WAL-базы используйте
+При копировании активной WAL-базы используйте
 SQLite backup API либо остановите приложение перед копированием файла.
 
 ## Структура
 
 ```text
-backtesting/
+Backtesting/
   app/
     main.py          # FastAPI, жизненный цикл, HTTP-ошибки
     schemas.py       # Входные и выходные модели
@@ -160,7 +209,11 @@ backtesting/
     database.py      # SQLite3, транзакции, чтение
     schema.sql       # SQL-схема
   data/              # SQLite-файл создаётся при старте
+  engine/            # C++-движок
+  strategies/        # Примеры JSON-стратегий
   tests/             # Изолированные тесты без доступа к Binance
+  CMakeLists.txt
+  BACKTESTING_MANUAL.md
   requirements.txt
   requirements-dev.txt
   pyproject.toml
@@ -168,12 +221,16 @@ backtesting/
 
 По умолчанию публичный endpoint: `https://data-api.binance.vision`.
 `BACKTEST_DATABASE_PATH` меняет путь БД; относительный путь считается от каталога проекта.
-`BINANCE_BASE_URL` меняет host Binance. Пример для PowerShell:
+`BINANCE_BASE_URL` меняет host Binance. Пример для Bash с активным окружением:
 
-```powershell
-$env:BACKTEST_DATABASE_PATH = 'data/my_backtest.sqlite3'
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```bash
+export BACKTEST_DATABASE_PATH='data/my_backtest.sqlite3'
+python -m uvicorn app.main:app --reload
 ```
+
+Переменная действует в текущем терминале и запущенных из него процессах.
+Чтобы вернуть путь по умолчанию, остановите сервер, выполните
+`unset BACKTEST_DATABASE_PATH` и запустите сервер снова.
 
 `.env.example` — образец переменных; автоматического чтения `.env` нет.
 
@@ -186,21 +243,22 @@ $env:BACKTEST_DATABASE_PATH = 'data/my_backtest.sqlite3'
 
 ## Проверка
 
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m pytest
-.\.venv\Scripts\python.exe -m ruff check .
-.\.venv\Scripts\python.exe -m ruff format --check .
+В отдельном терминале из корня проекта:
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements-dev.txt
+python -m pytest
+python -m ruff check .
+python -m ruff format --check .
 ```
 
 Тесты используют `httpx.MockTransport` и настоящую SQLite во временном каталоге:
 пагинация, очистка, закрытые свечи, HTTP-валидация, лимиты, повторная загрузка,
 сохранение/чтение и откат при ошибках.
 
-Проверено при реализации: 42 теста прошли, Ruff проверка и форматирование прошли.
-Дополнительно через реальный Binance и FastAPI загружены BTCUSDT за 1 января 2024 UTC:
-24 часовые и 1440 минутных свечей. Этот пример уже находится в локальной
-`data/market_data.sqlite3`; повторный импорт не добавляет дублей.
+Для проверки C++-прогонов соберите движок перед запуском тестов. Команды сборки
+и пример на пятиминутных свечах приведены в [мануале](BACKTESTING_MANUAL.md).
 
 Официальные источники контракта:
 [Binance public market data](https://github.com/binance/binance-spot-api-docs/blob/master/faqs/market_data_only.md),

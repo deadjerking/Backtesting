@@ -14,13 +14,18 @@ class Settings:
     request_timeout: float = 20.0
     max_candles_per_import: int = 100_000
     request_pause: float = 0.1
+    backtest_engine_path: Path = PROJECT_ROOT / "build" / "backtest_engine"
 
     @classmethod
     def from_env(cls) -> "Settings":
         path = Path(os.getenv("BACKTEST_DATABASE_PATH", str(cls.database_path)))
         if not path.is_absolute():
             path = PROJECT_ROOT / path
+        engine_path = Path(os.getenv("BACKTEST_ENGINE_PATH", str(cls.backtest_engine_path)))
+        if not engine_path.is_absolute():
+            engine_path = PROJECT_ROOT / engine_path
         return cls(
             database_path=path,
             binance_base_url=os.getenv("BINANCE_BASE_URL", cls.binance_base_url),
+            backtest_engine_path=engine_path,
         )
