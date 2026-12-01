@@ -1,0 +1,15 @@
+{
+  "name": "Откат RSI 14 в тренде SMA 200",
+  "indicators": {
+    "trend": {"type": "sma", "source": "close", "period": 200},
+    "momentum": {"type": "rsi", "source": "close", "period": 14}
+  },
+  "entry": {"all": [
+    {"gt": ["close", "trend"]},
+    {"crosses_below": ["momentum", 40]}
+  ]},
+  "exit": {"any": [
+    {"gte": ["momentum", 65]},
+    {"crosses_below": ["close", "trend"]}
+  ]}
+}

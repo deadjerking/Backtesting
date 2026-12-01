@@ -1,0 +1,9 @@
+{
+  "name": "Возврат от минимума 20 к SMA 20",
+  "indicators": {
+    "lower": {"type": "lowest", "source": "low", "period": 20, "offset": 1},
+    "middle": {"type": "sma", "source": "close", "period": 20}
+  },
+  "entry": {"lt": ["close", "lower"]},
+  "exit": {"gt": ["close", "middle"]}
+}

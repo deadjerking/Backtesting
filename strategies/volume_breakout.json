@@ -1,0 +1,13 @@
+{
+  "name": "Пробой 20/10 с объёмом",
+  "indicators": {
+    "upper": {"type": "highest", "source": "high", "period": 20, "offset": 1},
+    "lower": {"type": "lowest", "source": "low", "period": 10, "offset": 1},
+    "avg_volume": {"type": "sma", "source": "volume", "period": 20, "offset": 1}
+  },
+  "entry": {"all": [
+    {"gt": ["close", "upper"]},
+    {"gt": ["volume", "avg_volume"]}
+  ]},
+  "exit": {"lt": ["close", "lower"]}
+}

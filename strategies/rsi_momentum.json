@@ -1,0 +1,12 @@
+{
+  "name": "Импульс RSI 14 над EMA 50",
+  "indicators": {
+    "trend": {"type": "ema", "source": "close", "period": 50},
+    "momentum": {"type": "rsi", "source": "close", "period": 14}
+  },
+  "entry": {"all": [
+    {"gt": ["close", "trend"]},
+    {"crosses_above": ["momentum", 55]}
+  ]},
+  "exit": {"crosses_below": ["momentum", 45]}
+}
