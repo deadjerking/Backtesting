@@ -1,0 +1,9 @@
+{
+  "name": "Пробой диапазона 20/10",
+  "indicators": {
+    "upper": {"type": "highest", "source": "high", "period": 20, "offset": 1},
+    "lower": {"type": "lowest", "source": "low", "period": 10, "offset": 1}
+  },
+  "entry": {"gt": ["close", "upper"]},
+  "exit": {"lt": ["close", "lower"]}
+}

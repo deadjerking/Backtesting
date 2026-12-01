@@ -1,0 +1,9 @@
+{
+  "name": "Золотой крест SMA 50/200",
+  "indicators": {
+    "fast": {"type": "sma", "source": "close", "period": 50},
+    "slow": {"type": "sma", "source": "close", "period": 200}
+  },
+  "entry": {"crosses_above": ["fast", "slow"]},
+  "exit": {"crosses_below": ["fast", "slow"]}
+}

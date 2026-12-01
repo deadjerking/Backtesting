@@ -1,0 +1,8 @@
+{
+  "name": "Цена и EMA 50",
+  "indicators": {
+    "trend": {"type": "ema", "source": "close", "period": 50}
+  },
+  "entry": {"crosses_above": ["close", "trend"]},
+  "exit": {"crosses_below": ["close", "trend"]}
+}

@@ -85,6 +85,16 @@ CLI печатает итоговый JSON. Чтобы сохранить его
 | [buy_hold.json](strategies/buy_hold.json) | Купить один раз по первому сигналу и держать. |
 | [sma_cross.json](strategies/sma_cross.json) | Купить при пересечении SMA 20 и SMA 50 снизу вверх, продать при обратном пересечении. |
 | [rsi.json](strategies/rsi.json) | Купить, когда RSI 14 пересекает 30 сверху вниз, продать при RSI от 50. |
+| [ema_cross.json](strategies/ema_cross.json) | Купить при пересечении EMA 12 и EMA 26 снизу вверх, продать при обратном пересечении. |
+| [breakout.json](strategies/breakout.json) | Купить при закрытии выше максимума предыдущих 20 свечей, продать при закрытии ниже минимума предыдущих 10. |
+| [volume_breakout.json](strategies/volume_breakout.json) | Как `breakout.json`, но вход только если объём свечи выше среднего объёма предыдущих 20 свечей. |
+| [rsi2_reversion.json](strategies/rsi2_reversion.json) | Купить, когда цена выше SMA 200, а RSI 2 ниже 10. Продать при закрытии выше SMA 5. |
+| [trend_pullback.json](strategies/trend_pullback.json) | Купить, когда цена выше SMA 200, а RSI 14 пересекает 40 сверху вниз. Продать при RSI от 65 или при пересечении SMA 200 ценой сверху вниз. |
+| [triple_ema.json](strategies/triple_ema.json) | Купить, когда EMA 9 выше EMA 21, а EMA 21 выше EMA 55. Продать, когда EMA 9 пересекает EMA 21 сверху вниз. |
+| [golden_cross.json](strategies/golden_cross.json) | Купить при пересечении SMA 50 и SMA 200 снизу вверх, продать при обратном пересечении. |
+| [rsi_momentum.json](strategies/rsi_momentum.json) | Купить, когда цена выше EMA 50, а RSI 14 пересекает 55 снизу вверх. Продать, когда RSI 14 пересекает 45 сверху вниз. |
+| [ema50_trend.json](strategies/ema50_trend.json) | Купить, когда цена закрытия пересекает EMA 50 снизу вверх, продать при обратном пересечении. |
+| [channel_reversion.json](strategies/channel_reversion.json) | Купить при закрытии ниже минимума предыдущих 20 свечей, продать при закрытии выше SMA 20. |
 
 Поля `entry` и `exit` обязательны. `entry` проверяется при пустой позиции, `exit` — при открытой. `name` задаёт имя для отчёта. `indicators` содержит вычисления, на которые ссылаются условия. Имя индикатора может содержать латинские буквы, цифры и `_` и должно отличаться от имён полей свечи.
 

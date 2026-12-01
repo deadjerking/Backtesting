@@ -1,0 +1,9 @@
+{
+  "name": "EMA 12/26",
+  "indicators": {
+    "fast": {"type": "ema", "source": "close", "period": 12},
+    "slow": {"type": "ema", "source": "close", "period": 26}
+  },
+  "entry": {"crosses_above": ["fast", "slow"]},
+  "exit": {"crosses_below": ["fast", "slow"]}
+}

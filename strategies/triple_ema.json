@@ -1,0 +1,13 @@
+{
+  "name": "Тройная EMA 9/21/55",
+  "indicators": {
+    "fast": {"type": "ema", "source": "close", "period": 9},
+    "mid": {"type": "ema", "source": "close", "period": 21},
+    "slow": {"type": "ema", "source": "close", "period": 55}
+  },
+  "entry": {"all": [
+    {"gt": ["fast", "mid"]},
+    {"gt": ["mid", "slow"]}
+  ]},
+  "exit": {"crosses_below": ["fast", "mid"]}
+}

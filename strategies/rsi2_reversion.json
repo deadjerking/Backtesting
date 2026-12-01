@@ -1,0 +1,13 @@
+{
+  "name": "RSI 2 по тренду SMA 200",
+  "indicators": {
+    "trend": {"type": "sma", "source": "close", "period": 200},
+    "exit_ma": {"type": "sma", "source": "close", "period": 5},
+    "momentum": {"type": "rsi", "source": "close", "period": 2}
+  },
+  "entry": {"all": [
+    {"gt": ["close", "trend"]},
+    {"lt": ["momentum", 10]}
+  ]},
+  "exit": {"gt": ["close", "exit_ma"]}
+}
