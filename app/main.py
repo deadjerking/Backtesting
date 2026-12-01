@@ -1,5 +1,6 @@
 """HTTP API. Блокирующие HTTP/Pandas/SQLite операции выполняются в thread pool."""
 
+import json
 import logging
 import sqlite3
 from contextlib import asynccontextmanager
@@ -8,12 +9,14 @@ from typing import Annotated
 import httpx
 from anyio import to_thread
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
+from app.backtest import EngineUnavailable, check_engine
 from app.backtest_api import BacktestRuns
 from app.backtest_api import router as backtest_router
 from app.binance import BinanceClient, BinanceError, ImportTooLarge
-from app.config import Settings
+from app.config import PROJECT_ROOT, Settings
 from app.database import Database
 from app.schemas import (
     CandlePage,
@@ -28,6 +31,7 @@ from app.schemas import (
 from app.service import DataService
 
 logger = logging.getLogger(__name__)
+WEB_ROOT = PROJECT_ROOT / "app" / "web"
 
 
 def create_app(
@@ -60,6 +64,42 @@ def create_app(
         lifespan=lifespan,
     )
     application.include_router(backtest_router)
+    application.mount("/ui/assets", StaticFiles(directory=WEB_ROOT), name="web_assets")
+
+    @application.get("/", include_in_schema=False)
+    def web_app() -> FileResponse:
+        return FileResponse(WEB_ROOT / "index.html", media_type="text/html")
+
+    @application.get("/ui/config", include_in_schema=False)
+    def web_config() -> JSONResponse:
+        presets = []
+        for path in sorted((PROJECT_ROOT / "strategies").glob("*.json")):
+            try:
+                strategy = json.loads(path.read_text(encoding="utf-8-sig"))
+                # The JSON decoder also accepts values a browser cannot read as JSON.
+                json.dumps(strategy, ensure_ascii=False, allow_nan=False).encode("utf-8")
+            except (OSError, ValueError, RecursionError):
+                logger.warning("Не удалось прочитать стратегию %s", path.name)
+                continue
+            if isinstance(strategy, dict) and {"entry", "exit"} <= strategy.keys():
+                presets.append(strategy)
+            else:
+                logger.warning("Файл %s не содержит entry и exit", path.name)
+
+        try:
+            check_engine(config)
+            engine_ready = True
+        except EngineUnavailable:
+            engine_ready = False
+        return JSONResponse(
+            {
+                "app": "backtesting",
+                "presets": presets,
+                "intervals": [interval.value for interval in Interval],
+                "engine_ready": engine_ready,
+            },
+            headers={"Cache-Control": "no-store"},
+        )
 
     @application.exception_handler(BinanceError)
     async def binance_error(_request: Request, exc: BinanceError):

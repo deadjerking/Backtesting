@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101d32">
+    <title>Backtesting</title>
+    <link rel="stylesheet" href="/ui/assets/styles.css">
+    <script type="module" src="/ui/assets/app.js"></script>
+</head>
+<body>
+    <aside class="sidebar">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Backtesting</div>
+        <nav aria-label="Разделы приложения">
+            <a href="#backtest" aria-current="page">Бэктест</a>
+            <a href="#candles">Свечи</a>
+            <a href="#strategy">Стратегии</a>
+            <a href="#results">Результаты</a>
+        </nav>
+        <div class="connection" role="status">
+            <div><span class="dot" id="server-dot"></span><span id="server-state">Проверяем сервер</span></div>
+            <div><span class="dot" id="engine-dot"></span><span id="engine-state">Проверяем движок</span></div>
+        </div>
+    </aside>
+
+    <main>
+        <section id="backtest" class="page" aria-labelledby="backtest-title">
+            <header class="page-header">
+                <h1 id="backtest-title">Бэктест</h1>
+                <p>Проверь стратегию на сохранённых свечах.</p>
+            </header>
+            <div class="run-layout">
+                <form id="run-form" class="card stack">
+                    <h2>Параметры прогона</h2>
+                    <div class="field-grid">
+                        <label>Торговая пара<input name="symbol" required value="BTCUSDT" pattern="[A-Za-z0-9]{2,30}" maxlength="30" spellcheck="false"></label>
+                        <label>Интервал<select name="interval" required></select></label>
+                        <label>Начало, UTC<input name="start" type="datetime-local" step="1" required></label>
+                        <label>Конец, UTC<input name="end" type="datetime-local" step="1" required></label>
+                    </div>
+                    <div class="three-fields">
+                        <label>Капитал<input name="capital" type="number" min="0" max="1000000000000" step="any" value="10000" required></label>
+                        <label>Комиссия, bps<input name="fee_bps" type="number" min="0" max="9999" step="any" value="0" required></label>
+                        <label>Проскальзывание, bps<input name="slippage_bps" type="number" min="0" max="9999" step="any" value="0" required></label>
+                    </div>
+                    <p class="muted">1 bps = 0,01 %. Капитал задаётся в валюте котировки.</p>
+                    <div class="actions form-footer">
+                        <button class="button primary" type="submit" id="run-submit" disabled>Запустить тест</button>
+                        <output id="run-message" class="message" aria-live="polite"></output>
+                    </div>
+                </form>
+                <div class="side-stack">
+                    <section class="card stack" aria-labelledby="chosen-title">
+                        <h2 id="chosen-title">Стратегия</h2>
+                        <label>Готовый шаблон<select id="quick-strategy" disabled></select></label>
+                        <p class="muted" id="selected-strategy">Загружаем стратегии</p>
+                        <a class="button secondary" href="#strategy">Настроить правила</a>
+                    </section>
+                    <section class="card stack" aria-labelledby="recent-title">
+                        <h2 id="recent-title">Последний прогон</h2>
+                        <p class="muted" id="recent-run">Запусти тест, чтобы увидеть результат.</p>
+                        <a class="button secondary" href="#results" id="recent-link" hidden>Открыть результат</a>
+                    </section>
+                </div>
+            </div>
+        </section>
+
+        <section id="candles" class="page" aria-labelledby="candles-title" hidden>
+            <header class="page-header">
+                <h1 id="candles-title">Свечи</h1>
+                <p>Загрузи историю Binance Spot и выбери, на каких данных запустить тест.</p>
+            </header>
+            <form id="import-form" class="card stack">
+                <h2>Загрузка истории</h2>
+                <div class="field-grid">
+                    <label>Торговая пара<input name="symbol" required value="BTCUSDT" pattern="[A-Za-z0-9]{2,30}" maxlength="30" spellcheck="false"></label>
+                    <label>Интервал<select name="interval" required></select></label>
+                    <label>Начало, UTC<input name="start" type="datetime-local" step="1" required></label>
+                    <label>Конец, UTC<input name="end" type="datetime-local" step="1"></label>
+                </div>
+                <p class="muted">Пустой конец периода загрузит историю до текущего времени Binance.</p>
+                <div class="actions form-footer">
+                    <button class="button primary" type="submit" id="import-submit" disabled>Скачать свечи</button>
+                    <output id="import-message" class="message" aria-live="polite"></output>
+                </div>
+            </form>
+            <section class="card stack" aria-labelledby="datasets-title">
+                <div class="spread"><h2 id="datasets-title">Свечи в SQLite</h2><button class="button secondary" type="button" id="refresh-datasets">Обновить</button></div>
+                <p class="muted" id="datasets-state" role="status">Загружаем список</p>
+                <div class="table-scroll" id="datasets-table" hidden>
+                    <table>
+                        <thead><tr><th>Пара</th><th>Интервал</th><th>Свечи</th><th>Первая, UTC</th><th>Последняя, UTC</th><th>Бэктест</th></tr></thead>
+                        <tbody id="datasets-rows"></tbody>
+                    </table>
+                </div>
+            </section>
+        </section>
+
+        <section id="strategy" class="page" aria-labelledby="strategy-title" hidden>
+            <header class="page-header spread">
+                <div><h1 id="strategy-title">Стратегии</h1><p>Настрой индикаторы и правила покупки и продажи.</p></div>
+                <a class="button secondary" href="#backtest">К бэктесту</a>
+            </header>
+            <div class="card stack" id="strategy-editor"><p class="muted">Загружаем стратегии</p></div>
+        </section>
+
+        <section id="results" class="page" aria-labelledby="results-title" hidden>
+            <header class="page-header spread">
+                <div><h1 id="results-title">Результаты</h1><p id="result-context">Итоги последнего прогона.</p></div>
+                <button class="button secondary" type="button" id="save-result" hidden>Скачать JSON</button>
+            </header>
+            <div class="card result-status" id="result-status" role="status">Запусти бэктест, чтобы увидеть результат.</div>
+            <div id="result-content" class="stack" hidden>
+                <dl class="metrics" id="result-metrics"></dl>
+                <section class="card stack" aria-labelledby="details-title">
+                    <h2 id="details-title">Данные прогона</h2>
+                    <dl class="result-details" id="result-details"></dl>
+                </section>
+                <section class="card stack" aria-labelledby="trades-title">
+                    <h2 id="trades-title">Сделки</h2>
+                    <p class="muted" id="trades-state"></p>
+                    <div id="trades-table" class="table-scroll" hidden>
+                        <table>
+                            <thead><tr><th>Исполнение, UTC</th><th>Сторона</th><th>Цена</th><th>Количество</th><th>Объём</th><th>Комиссия</th></tr></thead>
+                            <tbody id="trades-rows"></tbody>
+                        </table>
+                    </div>
+                    <button class="button secondary" type="button" id="more-trades" hidden>Показать ещё</button>
+                </section>
+            </div>
+        </section>
+    </main>
+</body>
+</html>

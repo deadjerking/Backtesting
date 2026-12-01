@@ -1,0 +1,2 @@
+/start-backtesting.sh text eol=lf
+/start-backtesting.cmd text eol=crlf
